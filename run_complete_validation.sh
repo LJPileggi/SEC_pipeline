@@ -29,7 +29,7 @@ DATASEC_GLOBAL="/leonardo_scratch/large/userexternal/$USER/dataSEC"
 
 export VAE_MODELS_GLOBAL="$PROJECT_DIR/.models/vae_model"
 export REFINER_MODELS_GLOBAL="$PROJECT_DIR/.models/refiner_model"
-export RESULTS_GLOBAL="$PROJECT_DIR/src/results/validation"
+export RESULTS_GLOBAL="$PROJECT_DIR/results/validation"
 
 mkdir -p "$TEMP_DIR/dataSEC/RAW_DATASET/raw_wav"
 mkdir -p "$TEMP_DIR/work_dir/weights"
@@ -157,29 +157,29 @@ echo "🚀 Launching Sequential Validation Suite on 1 GPU..."
 (
     set -e
     echo "=== [0/4] Unified Reconstruction Metrics (Dual RVQ-VAE + Refiner) ==="
-    "${SING_EXEC[@]}" python3 src/validation/reconstruction_metrics.py \
+    "${SING_EXEC[@]}" python3 validation/reconstruction_metrics.py \
         "${COMMON_ARGS[@]}" \
         --output_dir /tmp_data/results_validation/reconstruction_metrics
 
     echo "=== [1/4] Stage-by-Stage Separability Audit ==="
-    "${SING_EXEC[@]}" python3 src/validation/stage_separability_audit.py \
+    "${SING_EXEC[@]}" python3 validation/stage_separability_audit.py \
         "${COMMON_ARGS[@]}" \
         --output_dir /tmp_data/results_validation/stage_separability
 
     echo "=== [2/4] Latent & CLAP UMAP/t-SNE Visualizations ==="
-    "${SING_EXEC[@]}" python3 src/validation/latent_and_embedding_umap.py \
+    "${SING_EXEC[@]}" python3 validation/latent_and_embedding_umap.py \
         "${COMMON_ARGS[@]}" \
         --methods umap tsne \
         --output_dir /tmp_data/results_validation/umap_tsne
 
     echo "=== [3/4] Failure Modes & Diagnostic Spectrograms ==="
-    "${SING_EXEC[@]}" python3 src/validation/failure_modes_spectrograms.py \
+    "${SING_EXEC[@]}" python3 validation/failure_modes_spectrograms.py \
         "${COMMON_ARGS[@]}" \
         --top_k_pairs 4 \
         --output_dir /tmp_data/results_validation/failure_modes
 
     echo "=== [4/4] Target-vs-Spurious Acoustic Source Isolation ==="
-    "${SING_EXEC[@]}" python3 src/validation/target_source_isolation.py \
+    "${SING_EXEC[@]}" python3 validation/target_source_isolation.py \
         "${COMMON_ARGS[@]}" \
         --n_splits 5 \
         --output_dir /tmp_data/results_validation/target_isolation
