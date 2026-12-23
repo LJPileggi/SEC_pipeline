@@ -36,11 +36,11 @@ import torch
 import torch.nn.functional as F
 from torch.utils.data import DataLoader
 
-from utils import get_config_from_yaml
-from filterbank_diffusion.data.dataset import DistributedAudioRAWDataset, SEGMENT_DURATION
-from filterbank_vae.pipeline.spectral import OnlineSpectrogramPipeline
-from filterbank_vae.models.vae import MelVQVAE, OctaveVQVAE
-from filterbank_refiner.models.unet_refiner import MelRefinerUNet
+from src.utils import get_config_from_yaml
+from src.filterbank_diffusion.data.dataset import DistributedAudioRAWDataset, SEGMENT_DURATION
+from src.filterbank_vae.pipeline.spectral import OnlineSpectrogramPipeline
+from src.filterbank_vae.models.vae import MelVQVAE, OctaveVQVAE
+from src.filterbank_refiner.models.unet_refiner import MelRefinerUNet
 
 # Vincoli sperimentali fissi (cut_secs rigorosamente intero = 7)
 FIXED_CUT_SECS = 7

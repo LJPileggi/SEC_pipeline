@@ -37,17 +37,17 @@ import torch.nn.functional as F
 from torch.utils.data import DataLoader
 from sklearn.metrics import silhouette_samples
 
-from utils import get_config_from_yaml
-from models import (
+from src.utils import get_config_from_yaml
+from src.models import (
     CLAP_initializer,
     spectrogram_n_octaveband_generator_gpu,
     spectrogram_to_audio_batch,
     extract_clap_embedding_from_reconstructed_mel,
 )
-from filterbank_diffusion.data.dataset import DistributedAudioRAWDataset, SEGMENT_DURATION
-from filterbank_vae.pipeline.spectral import OnlineSpectrogramPipeline
-from filterbank_vae.models.vae import MelVQVAE, OctaveVQVAE
-from filterbank_refiner.models.unet_refiner import MelRefinerUNet
+from src.filterbank_diffusion.data.dataset import DistributedAudioRAWDataset, SEGMENT_DURATION
+from src.filterbank_vae.pipeline.spectral import OnlineSpectrogramPipeline
+from src.filterbank_vae.models.vae import MelVQVAE, OctaveVQVAE
+from src.filterbank_refiner.models.unet_refiner import MelRefinerUNet
 
 # Vincoli sperimentali fissi (cut_secs rigorosamente intero = 7)
 FIXED_CUT_SECS = 7
