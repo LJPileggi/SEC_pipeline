@@ -157,32 +157,32 @@ echo "🚀 Launching Sequential Validation Suite on 1 GPU..."
 (
     set -e
     echo "=== [0/4] Unified Reconstruction Metrics (Dual RVQ-VAE + Refiner) ==="
-    "${SING_EXEC[@]}" python3 src/validation/00_reconstruction_metrics.py \
+    "${SING_EXEC[@]}" python3 src/validation/reconstruction_metrics.py \
         "${COMMON_ARGS[@]}" \
-        --output_dir /tmp_data/results_validation/00_reconstruction_metrics
+        --output_dir /tmp_data/results_validation/reconstruction_metrics
 
     echo "=== [1/4] Stage-by-Stage Separability Audit ==="
-    "${SING_EXEC[@]}" python3 src/validation/01_stage_separability_audit.py \
+    "${SING_EXEC[@]}" python3 src/validation/stage_separability_audit.py \
         "${COMMON_ARGS[@]}" \
-        --output_dir /tmp_data/results_validation/01_stage_separability
+        --output_dir /tmp_data/results_validation/stage_separability
 
     echo "=== [2/4] Latent & CLAP UMAP/t-SNE Visualizations ==="
-    "${SING_EXEC[@]}" python3 src/validation/02_latent_and_embedding_umap.py \
+    "${SING_EXEC[@]}" python3 src/validation/latent_and_embedding_umap.py \
         "${COMMON_ARGS[@]}" \
         --methods umap tsne \
-        --output_dir /tmp_data/results_validation/02_umap_tsne
+        --output_dir /tmp_data/results_validation/umap_tsne
 
     echo "=== [3/4] Failure Modes & Diagnostic Spectrograms ==="
-    "${SING_EXEC[@]}" python3 src/validation/03_failure_modes_and_spectrograms.py \
+    "${SING_EXEC[@]}" python3 src/validation/failure_modes_spectrograms.py \
         "${COMMON_ARGS[@]}" \
         --top_k_pairs 4 \
-        --output_dir /tmp_data/results_validation/03_failure_modes
+        --output_dir /tmp_data/results_validation/failure_modes
 
     echo "=== [4/4] Target-vs-Spurious Acoustic Source Isolation ==="
-    "${SING_EXEC[@]}" python3 src/validation/04_target_source_isolation.py \
+    "${SING_EXEC[@]}" python3 src/validation/target_source_isolation.py \
         "${COMMON_ARGS[@]}" \
         --n_splits 5 \
-        --output_dir /tmp_data/results_validation/04_target_isolation
+        --output_dir /tmp_data/results_validation/target_isolation
 ) &
 
 RUN_PID=$!
