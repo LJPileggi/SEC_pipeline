@@ -37,6 +37,7 @@ mkdir -p "$TEMP_DIR/roberta-base"
 mkdir -p "$TEMP_DIR/numba_cache"
 mkdir -p "$TEMP_DIR/models/vae_model"
 mkdir -p "$TEMP_DIR/models/refiner_model"
+mkdir -p "$TEMP_DIR/val_cache"
 mkdir -p "$TEMP_DIR/results_validation"
 mkdir -p "$RESULTS_GLOBAL"
 
@@ -81,7 +82,7 @@ trap 'cleanup_job_scratch SIGHUP'  SIGHUP
 trap 'cleanup_job_scratch EXIT'    EXIT
 
 echo "=========================================================="
-echo "🎯 Validation Suite Config:"
+echo "🎯 Validation Suite Config (Cached Pipeline):"
 echo "   • VAE Target Epoch:        $VAE_TARGET_EPOCH"
 echo "   • Refiner Target Epoch:    $REFINER_TARGET_EPOCH"
 echo "   • Cut Secs (int):          $CUT_SECS"
@@ -122,6 +123,7 @@ cp "$REF_STAGED" "$TEMP_DIR/models/refiner_model/refiner_epoch_${REF_ZERO_IDX}.p
 
 export BASEDIR="$TEMP_DIR"
 export NODE_TEMP_BASE_DIR="/tmp_data/dataSEC"
+export VAL_CACHE_DIR="/tmp_data/val_cache"
 export HF_HUB_OFFLINE=1
 export CLAP_TEXT_ENCODER_PATH="/tmp_data/roberta-base"
 export LOCAL_CLAP_WEIGHTS_PATH="/tmp_data/work_dir/weights/CLAP_weights_2023.pth"
@@ -145,44 +147,53 @@ SING_EXEC=(
     "$SIF_FILE"
 )
 
-COMMON_ARGS=(
+CACHE_ARGS=(
+    --cache_dir /tmp_data/val_cache
     --cut_secs "$CUT_SECS"
     --samples_per_class "$SAMPLES_PER_CLASS"
-    --batch_size "$BATCH_SIZE"
     --fractions $FRACTIONS
 )
 
-echo "🚀 Launching Sequential Validation Suite on 1 GPU..."
+echo "🚀 Launching Cached Validation Suite on 1 GPU..."
 
 (
     set -e
-    echo "=== [0/4] Unified Reconstruction Metrics (Dual RVQ-VAE + Refiner) ==="
+    echo "=== [PRECOMPUTE] Building unified HDF5 validation cache ==="
+    "${SING_EXEC[@]}" python3 validation/precompute_validation_cache.py \
+        "${CACHE_ARGS[@]}" \
+        --batch_size "$BATCH_SIZE"
+
+    echo "=== [0/5] Unified Reconstruction Metrics (from cache) ==="
     "${SING_EXEC[@]}" python3 validation/reconstruction_metrics.py \
-        "${COMMON_ARGS[@]}" \
+        "${CACHE_ARGS[@]}" \
         --output_dir /tmp_data/results_validation/reconstruction_metrics
 
-    echo "=== [1/4] Stage-by-Stage Separability Audit ==="
+    echo "=== [1/5] Stage-by-Stage Separability Audit (from cache) ==="
     "${SING_EXEC[@]}" python3 validation/stage_separability_audit.py \
-        "${COMMON_ARGS[@]}" \
+        "${CACHE_ARGS[@]}" \
         --output_dir /tmp_data/results_validation/stage_separability
 
-    echo "=== [2/4] Latent & CLAP UMAP/t-SNE Visualizations ==="
+    echo "=== [2/5] Latent & CLAP UMAP/t-SNE Visualizations (from cache) ==="
     "${SING_EXEC[@]}" python3 validation/latent_and_embedding_umap.py \
-        "${COMMON_ARGS[@]}" \
-        --methods umap tsne \
+        "${CACHE_ARGS[@]}" \
         --output_dir /tmp_data/results_validation/umap_tsne
 
-    echo "=== [3/4] Failure Modes & Diagnostic Spectrograms ==="
+    echo "=== [3/5] Failure Modes & Diagnostic Spectrograms (from cache) ==="
     "${SING_EXEC[@]}" python3 validation/failure_modes_spectrograms.py \
-        "${COMMON_ARGS[@]}" \
+        "${CACHE_ARGS[@]}" \
         --top_k_pairs 4 \
         --output_dir /tmp_data/results_validation/failure_modes
 
-    echo "=== [4/4] Target-vs-Spurious Acoustic Source Isolation ==="
+    echo "=== [4/5] Target-vs-Spurious Acoustic Source Isolation (from cache) ==="
     "${SING_EXEC[@]}" python3 validation/target_source_isolation.py \
-        "${COMMON_ARGS[@]}" \
+        "${CACHE_ARGS[@]}" \
         --n_splits 5 \
         --output_dir /tmp_data/results_validation/target_isolation
+
+    echo "=== [5/5] Token & Codebook Macro-Band Diagnostics (from cache) ==="
+    "${SING_EXEC[@]}" python3 validation/diagnose_latents.py \
+        "${CACHE_ARGS[@]}" \
+        --output_dir /tmp_data/results_validation/vae_latent_diagnostics
 ) &
 
 RUN_PID=$!
