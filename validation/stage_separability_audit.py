@@ -131,7 +131,6 @@ def main():
         "2a_mel_cross_raw": ("pooled", "2a_mel_cross_raw"),
         "2b_mel_refined": ("pooled", "2b_mel_refined"),
         "2c_mel_oracle": ("pooled", "2c_mel_oracle"),
-        "3a_clap_resynthesis_naive": ("clap_embeddings", "naive"),
         "3b_clap_cross_raw": ("clap_embeddings", "cross_raw"),
         "3c_clap_refined": ("clap_embeddings", "refined"),
         "3d_clap_oracle": ("clap_embeddings", "oracle"),

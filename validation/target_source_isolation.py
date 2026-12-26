@@ -139,15 +139,13 @@ def evaluate_ovr_probe(X_norm, y_true, target_indices, classes_sorted, n_splits,
 
 def plot_isolation_curves(df_metrics, cut_secs, out_path):
     scenarios = sorted(df_metrics["scenario"].unique())
-    backbones = ["naive_resynthesis", "cross_raw", "refined", "oracle"]
+    backbones = ["cross_raw", "refined", "oracle"]
     labels_map = {
-        "naive_resynthesis": "Resynthesis (Naive)",
         "cross_raw": "Dual RVQ-VAE (Raw)",
         "refined": "Dual RVQ-VAE + Refiner",
         "oracle": "Oracle (Pristine Mel)",
     }
     colors_map = {
-        "naive_resynthesis": "#d62728",
         "cross_raw": "#ff7f0e",
         "refined": "#1f77b4",
         "oracle": "#2ca02c",
@@ -209,7 +207,6 @@ def main():
             classes_sorted = [c.decode("utf-8") if isinstance(c, bytes) else str(c) for c in hf["classes"][:]]
             cut_secs_used = int(hf.attrs.get("cut_secs", args.cut_secs))
             bufs = {
-                "naive_resynthesis": hf["clap_embeddings"]["naive"][:],
                 "cross_raw": hf["clap_embeddings"]["cross_raw"][:],
                 "refined": hf["clap_embeddings"]["refined"][:],
                 "oracle": hf["clap_embeddings"]["oracle"][:],

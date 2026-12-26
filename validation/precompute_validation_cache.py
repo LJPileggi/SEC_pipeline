@@ -39,8 +39,6 @@ from torch.utils.data import DataLoader
 from src.utils import get_config_from_yaml
 from src.models import (
     CLAP_initializer,
-    spectrogram_n_octaveband_generator_gpu,
-    spectrogram_to_audio_batch,
     extract_clap_embedding_from_reconstructed_mel,
 )
 from src.filterbank_diffusion.data.dataset import DistributedAudioRAWDataset, SEGMENT_DURATION
@@ -135,7 +133,7 @@ def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     os.makedirs(args.cache_dir, exist_ok=True)
 
-    classes_list, _, _, _, sampling_rate, ref, _, seed, center_freqs, _, _ = get_config_from_yaml("config0.yaml")
+    classes_list, _, _, _, sampling_rate, _, _, seed, _, _, _ = get_config_from_yaml("config0.yaml")
     classes_sorted = sorted(classes_list)
 
     vae_ckpt_path = resolve_checkpoint(
@@ -226,7 +224,6 @@ def main():
             "2c_mel_oracle": [],
         }
         emb_bufs = {
-            "naive": [],
             "cross_raw": [],
             "refined": [],
             "oracle": [],
@@ -256,9 +253,6 @@ def main():
                 x_mel_oracle, x_oct_pchip = spectral_pipeline(
                     raw_audio, format_id=1, fraction_id=fraction, device=device
                 )
-                specs_gpu = spectrogram_n_octaveband_generator_gpu(
-                    raw_audio.float(), sampling_rate, fraction, center_freqs=center_freqs, ref=ref, device=device
-                )
 
                 # Dual RVQ-VAE forward
                 z_e_mel = mel_vae.encoder(x_mel_oracle)
@@ -273,12 +267,6 @@ def main():
                 x_mel_refined = refiner(x_mel_cross_raw)
 
                 # CLAP Embeddings (1024-D L2-normalised)
-                resampled_naive = spectrogram_to_audio_batch(specs_gpu, sampling_rate)
-                out_naive = clap_model.clap.audio_encoder(resampled_naive)
-                emb_naive = out_naive[0] if isinstance(out_naive, (tuple, list)) else out_naive
-                if emb_naive.dim() > 2:
-                    emb_naive = emb_naive.squeeze(1)
-
                 emb_cross_raw = extract_clap_embedding_from_reconstructed_mel(
                     mel_reconstructed=x_mel_cross_raw, clap_model=clap_model, target_time=1140, device=device
                 )
@@ -289,7 +277,6 @@ def main():
                     mel_reconstructed=x_mel_oracle, clap_model=clap_model, target_time=1140, device=device
                 )
 
-                emb_bufs["naive"].append(F.normalize(emb_naive.float(), p=2, dim=-1).cpu().numpy().astype(np.float32))
                 emb_bufs["cross_raw"].append(F.normalize(emb_cross_raw.float(), p=2, dim=-1).cpu().numpy().astype(np.float32))
                 emb_bufs["refined"].append(F.normalize(emb_refined.float(), p=2, dim=-1).cpu().numpy().astype(np.float32))
                 emb_bufs["oracle"].append(F.normalize(emb_oracle.float(), p=2, dim=-1).cpu().numpy().astype(np.float32))
