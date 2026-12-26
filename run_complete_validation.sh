@@ -2,10 +2,10 @@
 #SBATCH --job-name=val_suite
 #SBATCH --nodes=1
 #SBATCH --ntasks-per-node=1
-#SBATCH --cpus-per-task=8
+#SBATCH --cpus-per-task=16
 #SBATCH --time=02:00:00
 #SBATCH --mem=64G
-#SBATCH --gres=gpu:1
+#SBATCH --gres=gpu:4
 #SBATCH -p boost_usr_prod
 #SBATCH -A IscrC_BrISkite_0
 #SBATCH --output=%x_%j.out
@@ -82,7 +82,7 @@ trap 'cleanup_job_scratch SIGHUP'  SIGHUP
 trap 'cleanup_job_scratch EXIT'    EXIT
 
 echo "=========================================================="
-echo "🎯 Validation Suite Config (Cached Pipeline):"
+echo "🎯 Validation Suite Config (4-GPU Precompute + Cached):"
 echo "   • VAE Target Epoch:        $VAE_TARGET_EPOCH"
 echo "   • Refiner Target Epoch:    $REFINER_TARGET_EPOCH"
 echo "   • Cut Secs (int):          $CUT_SECS"
@@ -114,7 +114,7 @@ REF_ZERO_IDX=$(( REFINER_TARGET_EPOCH - 1 ))
 if [ -f "$REFINER_MODELS_GLOBAL/refiner_epoch_${REF_ZERO_IDX}.pt" ]; then
     REF_STAGED="$REFINER_MODELS_GLOBAL/refiner_epoch_${REF_ZERO_IDX}.pt"
 elif [ -f "$REFINER_MODELS_GLOBAL/refiner_epoch_${REFINER_TARGET_EPOCH}.pt" ]; then
-    REF_STAGED="$REFINER_MODELS_GLOBAL/refiner_epoch_${REF_ZERO_IDX}.pt"
+    REF_STAGED="$REFINER_MODELS_GLOBAL/refiner_epoch_${REFINER_TARGET_EPOCH}.pt"
 else
     REF_STAGED=$(ls -v "$REFINER_MODELS_GLOBAL"/refiner_epoch_*.pt 2>/dev/null | tail -n 1)
 fi
@@ -154,14 +154,35 @@ CACHE_ARGS=(
     --fractions $FRACTIONS
 )
 
-echo "🚀 Launching Cached Validation Suite on 1 GPU..."
+echo "🚀 Launching 4-GPU Precompute + Single-Device Analysis Suite..."
 
 (
     set -e
-    echo "=== [PRECOMPUTE] Building unified HDF5 validation cache ==="
-    "${SING_EXEC[@]}" python3 validation/precompute_validation_cache.py \
-        "${CACHE_ARGS[@]}" \
-        --batch_size "$BATCH_SIZE"
+    echo "=== [PRECOMPUTE] Building unified HDF5 validation cache across 4 GPUs ==="
+    CUDA_VISIBLE_DEVICES=0 "${SING_EXEC[@]}" python3 validation/precompute_validation_cache.py \
+        --cache_dir /tmp_data/val_cache --cut_secs "$CUT_SECS" --samples_per_class "$SAMPLES_PER_CLASS" \
+        --batch_size "$BATCH_SIZE" --fractions 1 3 &
+    P0=$!
+
+    CUDA_VISIBLE_DEVICES=1 "${SING_EXEC[@]}" python3 validation/precompute_validation_cache.py \
+        --cache_dir /tmp_data/val_cache --cut_secs "$CUT_SECS" --samples_per_class "$SAMPLES_PER_CLASS" \
+        --batch_size "$BATCH_SIZE" --fractions 6 12 &
+    P1=$!
+
+    CUDA_VISIBLE_DEVICES=2 "${SING_EXEC[@]}" python3 validation/precompute_validation_cache.py \
+        --cache_dir /tmp_data/val_cache --cut_secs "$CUT_SECS" --samples_per_class "$SAMPLES_PER_CLASS" \
+        --batch_size "$BATCH_SIZE" --fractions 16 24 &
+    P2=$!
+
+    CUDA_VISIBLE_DEVICES=3 "${SING_EXEC[@]}" python3 validation/precompute_validation_cache.py \
+        --cache_dir /tmp_data/val_cache --cut_secs "$CUT_SECS" --samples_per_class "$SAMPLES_PER_CLASS" \
+        --batch_size "$BATCH_SIZE" --fractions 32 &
+    P3=$!
+
+    wait $P0 $P1 $P2 $P3
+
+    # Fissa il device 0 per tutti gli script successivi (coerenza totale)
+    export CUDA_VISIBLE_DEVICES=0
 
     echo "=== [0/5] Unified Reconstruction Metrics (from cache) ==="
     "${SING_EXEC[@]}" python3 validation/reconstruction_metrics.py \
