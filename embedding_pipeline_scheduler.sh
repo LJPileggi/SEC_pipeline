@@ -120,7 +120,7 @@ cp -r "$ROBERTA_PATH/." "\$TEMP_DIR/roberta-base/" || exit 1
 
 # Stage-in condizionato dei modelli generativi
 if [ "$GENERATIVE_BACKBONE" = "vae" ] || [ "$GENERATIVE_BACKBONE" = "vae_refiner" ]; then
-    export VAE_TARGET_EPOCH=50
+    export VAE_TARGET_EPOCH=75
     VAE_ZERO_IDX=\$(( VAE_TARGET_EPOCH - 1 ))
     LATEST_VAE=\$(ls -v "$VAE_MODELS_PATH"/dual_vae_epoch_*.pt 2>/dev/null | tail -n 1)
     [ -f "\$LATEST_VAE" ] && cp "\$LATEST_VAE" "\$TEMP_DIR/work_dir/vae_model/dual_vae_epoch_\${VAE_ZERO_IDX}.pt" || exit 1
