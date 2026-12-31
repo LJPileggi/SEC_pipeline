@@ -38,6 +38,7 @@ mkdir -p "$TEMP_DIR/numba_cache"
 mkdir -p "$TEMP_DIR/models/vae_model"
 mkdir -p "$TEMP_DIR/models/refiner_model"
 mkdir -p "$TEMP_DIR/val_cache"
+mkdir -p "$TEMP_DIR/val_cache_mp3"
 mkdir -p "$TEMP_DIR/results_validation"
 mkdir -p "$RESULTS_GLOBAL"
 
@@ -181,40 +182,73 @@ echo "🚀 Launching 4-GPU Precompute + Single-Device Analysis Suite..."
 
     wait $P0 $P1 $P2 $P3
 
+    echo "=== [PRECOMPUTE MP3] Building MP3 HDF5 cache across 4 GPUs ==="
+    CUDA_VISIBLE_DEVICES=0 "${SING_EXEC[@]}" python3 validation/precompute_validation_cache.py \
+        --cache_dir /tmp_data/val_cache_mp3 --cut_secs "$CUT_SECS" --samples_per_class "$SAMPLES_PER_CLASS" \
+        --batch_size "$BATCH_SIZE" --format_id 0 --fractions 1 3 &
+    M0=$!
+
+    CUDA_VISIBLE_DEVICES=1 "${SING_EXEC[@]}" python3 validation/precompute_validation_cache.py \
+        --cache_dir /tmp_data/val_cache_mp3 --cut_secs "$CUT_SECS" --samples_per_class "$SAMPLES_PER_CLASS" \
+        --batch_size "$BATCH_SIZE" --format_id 0 --fractions 6 12 &
+    M1=$!
+
+    CUDA_VISIBLE_DEVICES=2 "${SING_EXEC[@]}" python3 validation/precompute_validation_cache.py \
+        --cache_dir /tmp_data/val_cache_mp3 --cut_secs "$CUT_SECS" --samples_per_class "$SAMPLES_PER_CLASS" \
+        --batch_size "$BATCH_SIZE" --format_id 0 --fractions 16 24 &
+    M2=$!
+
+    CUDA_VISIBLE_DEVICES=3 "${SING_EXEC[@]}" python3 validation/precompute_validation_cache.py \
+        --cache_dir /tmp_data/val_cache_mp3 --cut_secs "$CUT_SECS" --samples_per_class "$SAMPLES_PER_CLASS" \
+        --batch_size "$BATCH_SIZE" --format_id 0 --fractions 32 &
+    M3=$!
+
+    wait $M0 $M1 $M2 $M3
+
     # Fissa il device 0 per tutti gli script successivi (coerenza totale)
     export CUDA_VISIBLE_DEVICES=0
 
-    echo "=== [0/5] Unified Reconstruction Metrics (from cache) ==="
+    echo "=== [0/6] Unified Reconstruction Metrics (from cache) ==="
     "${SING_EXEC[@]}" python3 validation/reconstruction_metrics.py \
         "${CACHE_ARGS[@]}" \
         --output_dir /tmp_data/results_validation/reconstruction_metrics
 
-    echo "=== [1/5] Stage-by-Stage Separability Audit (from cache) ==="
+    echo "=== [1/6] Stage-by-Stage Separability Audit (from cache) ==="
     "${SING_EXEC[@]}" python3 validation/stage_separability_audit.py \
         "${CACHE_ARGS[@]}" \
         --output_dir /tmp_data/results_validation/stage_separability
 
-    echo "=== [2/5] Latent & CLAP UMAP/t-SNE Visualizations (from cache) ==="
+    echo "=== [2/6] Latent & CLAP UMAP/t-SNE Visualizations (from cache) ==="
     "${SING_EXEC[@]}" python3 validation/latent_and_embedding_umap.py \
         "${CACHE_ARGS[@]}" \
         --output_dir /tmp_data/results_validation/umap_tsne
 
-    echo "=== [3/5] Failure Modes & Diagnostic Spectrograms (from cache) ==="
+    echo "=== [3/6] Failure Modes & Diagnostic Spectrograms (from cache) ==="
     "${SING_EXEC[@]}" python3 validation/failure_modes_spectrograms.py \
         "${CACHE_ARGS[@]}" \
         --top_k_pairs 4 \
         --output_dir /tmp_data/results_validation/failure_modes
 
-    echo "=== [4/5] Target-vs-Spurious Acoustic Source Isolation (from cache) ==="
+    echo "=== [4/6] Target-vs-Spurious Acoustic Source Isolation (from cache) ==="
     "${SING_EXEC[@]}" python3 validation/target_source_isolation.py \
         "${CACHE_ARGS[@]}" \
         --n_splits 5 \
         --output_dir /tmp_data/results_validation/target_isolation
 
-    echo "=== [5/5] Token & Codebook Macro-Band Diagnostics (from cache) ==="
+    echo "=== [5/6] Token & Codebook Macro-Band Diagnostics (from cache) ==="
     "${SING_EXEC[@]}" python3 validation/diagnose_latents.py \
         "${CACHE_ARGS[@]}" \
         --output_dir /tmp_data/results_validation/vae_latent_diagnostics
+
+    echo "=== [6/6] WAV vs MP3 Synthetic Robustness Comparison ==="
+    "${SING_EXEC[@]}" python3 validation/compare_wav_vs_mp3.py \
+        --wav_cache_dir /tmp_data/val_cache \
+        --mp3_cache_dir /tmp_data/val_cache_mp3 \
+        --cut_secs "$CUT_SECS" \
+        --samples_per_class "$SAMPLES_PER_CLASS" \
+        --fractions $FRACTIONS \
+        --n_splits 5 \
+        --output_dir /tmp_data/results_validation/wav_vs_mp3
 ) &
 
 RUN_PID=$!

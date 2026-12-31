@@ -68,6 +68,12 @@ def parse_args():
         type=str,
         default=os.environ.get("VAL_CACHE_DIR", "/tmp_data/val_cache"),
     )
+    parser.add_argument(
+    "--format_id",
+    type=int,
+    default=1,
+    help="Audio format ID passed to OnlineSpectrogramPipeline (e.g. 1=WAV, 0=MP3)",
+    )
     return parser.parse_args()
 
 
@@ -251,7 +257,7 @@ def main():
                 labels_buf.append(class_labels.numpy().astype(np.int64))
 
                 x_mel_oracle, x_oct_pchip = spectral_pipeline(
-                    raw_audio, format_id=1, fraction_id=fraction, device=device
+                    raw_audio, format_id=args.format_id, fraction_id=fraction, device=device
                 )
 
                 # Dual RVQ-VAE forward
@@ -348,6 +354,7 @@ def main():
         with h5py.File(out_h5, "w") as hf:
             hf.attrs["cut_secs"] = cut_secs
             hf.attrs["fraction"] = int(fraction)
+            hf.attrs["format_id"] = int(args.format_id)
             hf.attrs["samples_per_class"] = int(args.samples_per_class)
             hf.attrs["num_quantizers"] = n_q
             hf.attrs["num_embeddings"] = n_emb
