@@ -223,6 +223,14 @@ echo "🚀 Launching 4-GPU Precompute + Single-Device Analysis Suite..."
         "${CACHE_ARGS[@]}" \
         --output_dir /tmp_data/results_validation/umap_tsne
 
+    "${SING_EXEC[@]}" python3 validation/latent_and_embedding_umap.py \
+        --cache_dir /tmp_data/val_cache_mp3 \
+        --cut_secs "$CUT_SECS" \
+        --samples_per_class "$SAMPLES_PER_CLASS" \
+        --fractions 1 3 12 32 \
+        --method tsne \
+        --output_dir /tmp_data/results_validation/umap_tsne_mp3
+
     echo "=== [3/6] Failure Modes & Diagnostic Spectrograms (from cache) ==="
     "${SING_EXEC[@]}" python3 validation/failure_modes_spectrograms.py \
         "${CACHE_ARGS[@]}" \
