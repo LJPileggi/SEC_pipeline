@@ -11,7 +11,7 @@ GENERATIVE_BACKBONE   | vae_refiner
 DATASEC_GLOBAL        | /leonardo_scratch/large/userexternal/$USER/dataSEC
 SLURM_ACCOUNT         | IscrC_BrISkite_0
 SLURM_PARTITION       | boost_usr_prod
-SLURM_TIME            | 02:00:00
+SLURM_TIME            | 01:30:00
 # Opzioni: sequential (default) | parallel
 SCHEDULING_MODE       | parallel
 
